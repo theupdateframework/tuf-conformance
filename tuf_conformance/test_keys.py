@@ -1,9 +1,6 @@
 import json
-from collections.abc import Generator
-from unittest.mock import patch
 
 import pytest
-from securesystemslib.signer import KEY_FOR_TYPE_AND_SCHEME, SSlibKey
 from tuf.api.metadata import Metadata, Root, Snapshot, Targets, Timestamp
 
 from tuf_conformance._internal.client_runner import ClientRunner
@@ -240,20 +237,6 @@ def test_ecdsa_keytype_and_scheme(
     _test_keytype_and_scheme_internal(client, server, keytype, scheme)
 
 
-@pytest.fixture
-def enable_mldsa() -> Generator[None, None, None]:
-    # ML-DSA is not yet enabled by default in securesystemslib: enable for the test
-    with patch.dict(
-        KEY_FOR_TYPE_AND_SCHEME,
-        {
-            ("ml-dsa", "ml-dsa-44/1"): SSlibKey,
-            ("ml-dsa", "ml-dsa-65/1"): SSlibKey,
-            ("ml-dsa", "ml-dsa-87/1"): SSlibKey,
-        },
-    ):
-        yield
-
-
 mldsa_keytypes = [
     ("ml-dsa", "ml-dsa-44/1"),
     ("ml-dsa", "ml-dsa-65/1"),
@@ -268,7 +251,6 @@ def test_mldsa_keytype_and_scheme(
     server: SimulatorServer,
     keytype: str,
     scheme: str,
-    enable_mldsa: None,
 ) -> None:
     """Test that client supports ML-DSA keytypes
 
