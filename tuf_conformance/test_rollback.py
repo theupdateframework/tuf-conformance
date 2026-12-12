@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from tuf.api.metadata import DelegatedRole, Root, Snapshot, Targets, Timestamp
 
@@ -69,6 +71,49 @@ def test_snapshot_rollback(
     assert client.version(Timestamp.type) == 2
     assert client.version(Snapshot.type) == 2
     assert repo.metadata_statistics[-1] == (Timestamp.type, None)
+
+
+def test_expired_local_timestamp_rollback(
+    client: ClientRunner, server: SimulatorServer
+) -> None:
+    """An expired trusted timestamp still sets the minimum timestamp version."""
+    init_data, repo = server.new_test(client.test_name)
+    assert client.init_client(init_data) == 0
+
+    now = datetime.now(UTC)
+    repo.timestamp.expires = now + timedelta(days=7)
+    repo.publish([Timestamp.type])
+    assert client.refresh(init_data) == 0
+    assert client.version(Timestamp.type) == 2
+
+    # Replay the still-valid v1 after the client's v2 has expired.
+    repo.signed_mds[Timestamp.type].pop()
+    assert client.refresh(init_data, now + timedelta(days=18)) == 1
+    assert client.version(Timestamp.type) == 2
+    assert repo.metadata_statistics[-1] == (Timestamp.type, None)
+
+
+def test_expired_local_snapshot_targets_rollback(
+    client: ClientRunner, server: SimulatorServer
+) -> None:
+    """An expired trusted snapshot still sets the minimum targets version."""
+    init_data, repo = server.new_test(client.test_name)
+    assert client.init_client(init_data) == 0
+
+    now = datetime.now(UTC)
+    targets_v1 = repo.snapshot.meta["targets.json"]
+    repo.snapshot.expires = now + timedelta(days=7)
+    repo.publish([Targets.type, Snapshot.type, Timestamp.type])
+    assert client.refresh(init_data) == 0
+    assert client.version(Snapshot.type) == client.version(Targets.type) == 2
+
+    # Fresh snapshot v3 rolls back only the targets version, from v2 to v1.
+    repo.snapshot.expires = repo.safe_expiry
+    repo.snapshot.meta["targets.json"] = targets_v1
+    repo.publish([Snapshot.type, Timestamp.type])
+    assert client.refresh(init_data, now + timedelta(days=18)) == 1
+    assert client.version(Timestamp.type) == 3
+    assert client.version(Snapshot.type) == client.version(Targets.type) == 2
 
 
 def test_targets_role_removal(client: ClientRunner, server: SimulatorServer) -> None:
