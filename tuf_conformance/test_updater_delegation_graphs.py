@@ -216,7 +216,11 @@ traversing the delegations as expected.
 """
 delegations_tree = DelegationsTestCase(
     delegations=[
-        DelegationTester("targets", "A", paths=["*.doc", "*.md", "foo-?.tgz"]),
+        DelegationTester(
+            "targets",
+            "A",
+            paths=["*.doc", "*.md", "foo-?.tgz", "packages/**", "src/**/foo"],
+        ),
         DelegationTester("targets", "B", paths=["releases/*/*"]),
         DelegationTester("B", "C", paths=["releases/x/*"]),
         DelegationTester("B", "D", paths=["releases/y/*.zip"]),
@@ -227,6 +231,10 @@ delegations_tree = DelegationsTestCase(
         TargetTest("A", b"nested README by A", "releases/README.md"),
         TargetTest("A", b"foo 1", "foo-1.tgz"),
         TargetTest("A", b"foo alpha", "foo-alpha.tgz"),
+        TargetTest("A", b"package", "packages/foo"),
+        TargetTest("A", b"nested package", "packages/internal/foo"),
+        TargetTest("A", b"source", "src/a/foo"),
+        TargetTest("A", b"nested source", "src/a/b/foo"),
         TargetTest("C", b"x release by C", "releases/x/x_v1"),
         TargetTest("D", b"y release by D", "releases/y/y_v1.zip"),
         TargetTest("D", b"z release by D", "releases/z/z_v1.zip"),
@@ -246,6 +254,12 @@ targets: DataSetTarget = {
     "wildcard does not match path separator": TargetTestCase(
         "releases/README.md", False, []
     ),
+    "double star matches one segment": TargetTestCase("packages/foo", True, ["A"]),
+    "double star does not cross separators": TargetTestCase(
+        "packages/internal/foo", False, []
+    ),
+    "interior double star matches once": TargetTestCase("src/a/foo", True, ["A"]),
+    "interior double star is not recursive": TargetTestCase("src/a/b/foo", False, []),
     "targetpath matches question mark wildcard": TargetTestCase(
         "foo-1.tgz", True, ["A"]
     ),
