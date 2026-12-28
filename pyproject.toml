@@ -15,8 +15,8 @@ requires-python = ">= 3.10"
 
 [project.optional-dependencies]
 lint = [
-    "mypy==2.4.1",
-    "ruff==0.17.7"
+    "mypy==2.5.0",
+    "ruff==0.17.8"
 ]
 
 [tool.hatch.version]
