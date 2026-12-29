@@ -296,6 +296,30 @@ def test_targetfile_search(
     assert repo.metadata_statistics[4:] == exp_calls
 
 
+def test_nonmatching_terminating_delegation_is_skipped(
+    client: ClientRunner, server: SimulatorServer
+) -> None:
+    init_data, repo = server.new_test(client.test_name)
+    assert client.init_client(init_data) == 0
+
+    target_path = "packages/example.bin"
+    content = b"delegated target"
+    init_repo(
+        repo,
+        DelegationsTestCase(
+            delegations=[
+                DelegationTester("targets", "A", terminating=True, paths=["docs/*"]),
+                DelegationTester("targets", "B", paths=["packages/*"]),
+            ],
+            target_files=[TargetTest("B", content, target_path)],
+        ),
+    )
+
+    assert client.download_target(init_data, target_path) == 0
+    assert client.get_downloaded_target_bytes() == [content]
+    assert repo.metadata_statistics[4:] == [("B", 1)]
+
+
 def test_cached_role_is_verified_against_current_delegator(
     client: ClientRunner, server: SimulatorServer
 ) -> None:
